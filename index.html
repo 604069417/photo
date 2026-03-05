@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电商图片关键词生成器</title>
+    <script src="https://unpkg.com/vue@2.6.14/dist/vue.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f0f2f5;
+            color: #303133;
+            min-height: 100vh;
+        }
+        .app-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 32px 20px 28px;
+            text-align: center;
+        }
+        .app-header h1 { font-size: 28px; font-weight: 600; margin-bottom: 8px; letter-spacing: 1px; }
+        .app-header p { font-size: 14px; opacity: 0.85; }
+        .main-wrapper {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1560px;
+            margin: 0 auto;
+            align-items: flex-start;
+        }
+        .selection-panel { flex: 1; min-width: 0; }
+        .output-panel { width: 400px; flex-shrink: 0; }
+        .output-sticky { position: sticky; top: 16px; }
+
+        .group-card { margin-bottom: 16px; border-radius: 8px; }
+        .group-card .el-card__header { padding: 14px 20px; background: #fafbfc; border-radius: 8px 8px 0 0; }
+        .group-card .el-card__body { padding: 16px 20px 12px; }
+        .group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .group-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: #303133; }
+        .group-title i { font-size: 18px; color: #667eea; }
+
+        /* 主体输入框样式 */
+        .subject-input-section {
+            background: #f0f9eb;
+            border: 1px solid #e1f3d8;
+            border-radius: 6px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .subject-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #67c23a;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .subject-hint {
+            font-size: 12px;
+            color: #909399;
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+        .subject-hint strong { color: #606266; font-weight: normal; }
+
+        .attr-row {
+            padding: 12px 0;
+            border-bottom: 1px dashed #ebeef5;
+        }
+        .attr-row:last-child { border-bottom: none; }
+        .attr-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .attr-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #606266;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .attr-actions { display: flex; gap: 8px; }
+        .attr-actions .el-link { font-size: 12px; }
+
+        /* 单选框组样式调整 */
+        .attr-options .el-radio-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 6px;
+        }
+        .attr-options .el-radio { margin-right: 0; margin-bottom: 0; }
+        .attr-options .el-radio.is-bordered {
+            border-radius: 6px;
+            padding: 6px 12px 6px 8px;
+            height: auto;
+            line-height: 1.4;
+            border-color: #dcdfe6;
+        }
+        .attr-options .el-radio.is-bordered.is-checked {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.06);
+            color: #667eea;
+        }
+        .attr-options .el-radio.is-bordered .el-radio__label {
+            font-size: 13px;
+            padding-left: 6px;
+        }
+        /* 隐藏单选框默认圆点，让边框高亮更明显，或者保留也可，这里保留默认以符合操作直觉 */
+        
+        .custom-add {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background: #f9fafc;
+            border-radius: 6px;
+            border: 1px dashed #dcdfe6;
+        }
+        .custom-add .el-radio { margin-right: 0; }
+        .custom-add .el-input { flex: 1; }
+        .custom-add.active {
+            background: #ecf5ff;
+            border-color: #667eea;
+        }
+
+        .glossary-term {
+            color: #E6553A;
+            cursor: help;
+            border-bottom: 1px dashed #E6553A;
+            font-weight: 500;
+        }
+        .glossary-popper { max-width: 360px !important; }
+        .glossary-popper .tip-content { line-height: 1.7; font-size: 13px; }
+        .glossary-popper .tip-link {
+            display: inline-block;
+            margin-top: 6px;
+            color: #66b1ff;
+            text-decoration: none;
+            font-size: 12px;
+        }
+        .glossary-popper .tip-link:hover { text-decoration: underline; }
+
+        .toggle-hint {
+            text-align: center;
+            padding: 20px;
+            color: #909399;
+            font-size: 14px;
+        }
+        .toggle-hint i { margin-right: 6px; }
+
+        .output-card .el-card__header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px 8px 0 0; }
+        .output-header { display: flex; align-items: center; justify-content: space-between; color: #fff; }
+        .output-header .title { font-size: 16px; font-weight: 600; }
+        .output-header .count { font-size: 13px; opacity: 0.85; background: rgba(255,255,255,0.2); padding: 2px 10px; border-radius: 12px; }
+        .output-card { border-radius: 8px; }
+        .output-card .el-card__body { padding: 16px; }
+
+        .output-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; min-height: 32px; }
+        .output-tags .el-tag { border-radius: 4px; }
+
+        .output-text-area {
+            background: #f8f9fa;
+            border: 1px solid #ebeef5;
+            border-radius: 6px;
+            padding: 14px;
+            min-height: 120px;
+            max-height: 360px;
+            overflow-y: auto;
+            margin-bottom: 14px;
+        }
+        .output-text {
+            font-size: 13px;
+            line-height: 2;
+            color: #303133;
+            white-space: pre-wrap;
+            word-break: break-all;
+            font-family: 'PingFang SC', 'Microsoft YaHei', monospace;
+        }
+        .output-placeholder { color: #c0c4cc; text-align: center; padding: 30px 0; font-size: 14px; }
+        .output-actions { display: flex; gap: 10px; }
+        .output-actions .el-button { flex: 1; }
+
+        .fade-enter-active, .fade-leave-active { transition: all 0.3s ease; }
+        .fade-enter, .fade-leave-to { opacity: 0; transform: translateY(-8px); }
+
+        .child-indicator {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-left: 2px solid #667eea;
+            border-bottom: 2px solid #667eea;
+            border-radius: 0 0 0 4px;
+            margin-right: 6px;
+            margin-left: 4px;
+            vertical-align: middle;
+            position: relative;
+            top: -2px;
+        }
+
+        @media (max-width: 1100px) {
+            .main-wrapper { flex-direction: column; }
+            .output-panel { width: 100%; }
+            .output-sticky { position: static; }
+        }
+        @media (max-width: 600px) {
+            .app-header { padding: 20px 16px; }
+            .app-header h1 { font-size: 22px; }
+            .main-wrapper { padding: 12px; }
+            .output-panel { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="app-header">
+        <h1>电商图片关键词生成器 (单选版)</h1>
+        <p>选择产品图片属性参数，自动生成描述关键词 &mdash; 支持AI绘图提示词 / 摄影师沟通 / 设计需求文档</p>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="selection-panel">
+            
+            <!-- 基础设置卡片 -->
+            <el-card class="group-card" shadow="hover">
+                <div slot="header" class="group-header">
+                    <div class="group-title">
+                        <i class="el-icon-s-tools"></i>
+                        <span>基础设置 & 主体定义</span>
+                    </div>
+                </div>
+
+                <!-- 主体输入区域 -->
+                <div class="subject-input-section">
+                    <label class="subject-label">拍摄主体</label>
+                    <el-input 
+                        v-model="subjectName" 
+                        placeholder="请输入主体物品名称" 
+                        size="medium"
+                        @keyup.enter.native="focusNext">
+                        <i slot="prefix" class="el-icon-shopping-bag-1"></i>
+                    </el-input>
+                    <div class="subject-hint">
+                        💡 提示：输入主体物品，例如 <strong>托盘</strong>，<strong>瓶子</strong>，<strong>衣服</strong>，<strong>运动鞋</strong> 等
+                    </div>
+                </div>
+
+                <!-- 原有基础设置选项 (循环渲染) -->
+                <template v-for="item in attrGroups[0].items">
+                    <transition name="fade" :key="'tr-' + item.key">
+                        <div v-if="shouldShow(item)" class="attr-row" :key="item.key">
+                            <div class="attr-header">
+                                <div class="attr-label">
+                                    <span v-if="item.parentKey" class="child-indicator"></span>
+                                    <el-tooltip v-if="glossary[item.label]"
+                                                popper-class="glossary-popper"
+                                                effect="dark" placement="right" :open-delay="300">
+                                        <div slot="content">
+                                            <div class="tip-content">{{ glossary[item.label].desc }}</div>
+                                            <a class="tip-link" :href="glossary[item.label].url"
+                                               target="_blank" @click.stop>查看百度百科 &rarr;</a>
+                                        </div>
+                                        <span class="glossary-term">{{ item.label }}</span>
+                                    </el-tooltip>
+                                    <span v-else>{{ item.label }}</span>
+                                </div>
+                                <div class="attr-actions">
+                                    <!-- 单选模式下，全选改为清空 -->
+                                    <el-link type="info" :underline="false" @click="clearSelection(item)" size="mini">清空此项</el-link>
+                                </div>
+                            </div>
+                            <div class="attr-options">
+                                <el-radio-group v-model="item.selected" size="small">
+                                    <el-radio v-for="opt in item.options" :key="opt" :label="opt" border>
+                                        <el-tooltip v-if="glossary[opt]"
+                                                    popper-class="glossary-popper"
+                                                    effect="dark" placement="top" :open-delay="400">
+                                            <div slot="content">
+                                                <div class="tip-content">{{ glossary[opt].desc }}</div>
+                                                <a class="tip-link" :href="glossary[opt].url"
+                                                   target="_blank" @click.stop>查看百度百科 &rarr;</a>
+                                            </div>
+                                            <span class="glossary-term">{{ opt }}</span>
+                                        </el-tooltip>
+                                        <span v-else>{{ opt }}</span>
+                                    </el-radio>
+                                </el-radio-group>
+                                
+                                <!-- 自定义输入区域 -->
+                                <div class="custom-add" :class="{ active: item.selected === '__CUSTOM__' }">
+                                    <el-radio v-model="item.selected" label="__CUSTOM__" border size="mini">自定义</el-radio>
+                                    <el-input v-model="item.customInput" 
+                                              size="small"
+                                              placeholder="输入自定义内容..."
+                                              :disabled="item.selected !== '__CUSTOM__'"
+                                              @keyup.enter.native="confirmCustom(item)">
+                                    </el-input>
+                                </div>
+                            </div>
+                        </div>
+                    </transition>
+                </template>
+            </el-card>
+
+            <!-- 其他分组卡片循环 -->
+            <el-card v-for="(group, index) in attrGroups" :key="group.id" class="group-card" shadow="hover" v-if="index > 0">
+                <div slot="header" class="group-header">
+                    <div class="group-title">
+                        <i :class="group.icon"></i>
+                        <span>{{ group.title }}</span>
+                    </div>
+                    <el-switch v-if="group.toggleKey"
+                               v-model="enableCamera"
+                               active-text="启用"
+                               inactive-text="关闭"
+                               active-color="#667eea">
+                    </el-switch>
+                </div>
+
+                <template v-if="!group.toggleKey || enableCamera">
+                    <template v-for="item in group.items">
+                        <transition name="fade" :key="'tr-' + item.key">
+                            <div v-if="shouldShow(item)" class="attr-row" :key="item.key">
+                                <div class="attr-header">
+                                    <div class="attr-label">
+                                        <span v-if="item.parentKey" class="child-indicator"></span>
+                                        <el-tooltip v-if="glossary[item.label]"
+                                                    popper-class="glossary-popper"
+                                                    effect="dark" placement="right" :open-delay="300">
+                                            <div slot="content">
+                                                <div class="tip-content">{{ glossary[item.label].desc }}</div>
+                                                <a class="tip-link" :href="glossary[item.label].url"
+                                                   target="_blank" @click.stop>查看百度百科 &rarr;</a>
+                                            </div>
+                                            <span class="glossary-term">{{ item.label }}</span>
+                                        </el-tooltip>
+                                        <span v-else>{{ item.label }}</span>
+                                    </div>
+                                    <div class="attr-actions">
+                                        <el-link type="info" :underline="false" @click="clearSelection(item)" size="mini">清空此项</el-link>
+                                    </div>
+                                </div>
+                                <div class="attr-options">
+                                    <el-radio-group v-model="item.selected" size="small">
+                                        <el-radio v-for="opt in item.options" :key="opt" :label="opt" border>
+                                            <el-tooltip v-if="glossary[opt]"
+                                                        popper-class="glossary-popper"
+                                                        effect="dark" placement="top" :open-delay="400">
+                                                <div slot="content">
+                                                    <div class="tip-content">{{ glossary[opt].desc }}</div>
+                                                    <a class="tip-link" :href="glossary[opt].url"
+                                                       target="_blank" @click.stop>查看百度百科 &rarr;</a>
+                                                </div>
+                                                <span class="glossary-term">{{ opt }}</span>
+                                            </el-tooltip>
+                                            <span v-else>{{ opt }}</span>
+                                        </el-radio>
+                                    </el-radio-group>
+
+                                    <!-- 自定义输入区域 -->
+                                    <div class="custom-add" :class="{ active: item.selected === '__CUSTOM__' }">
+                                        <el-radio v-model="item.selected" label="__CUSTOM__" border size="mini">自定义</el-radio>
+                                        <el-input v-model="item.customInput" 
+                                                  size="small"
+                                                  placeholder="输入自定义内容..."
+                                                  :disabled="item.selected !== '__CUSTOM__'"
+                                                  @keyup.enter.native="confirmCustom(item)">
+                                        </el-input>
+                                    </div>
+                                </div>
+                            </div>
+                        </transition>
+                    </template>
+                </template>
+                <div v-else class="toggle-hint">
+                    <i class="el-icon-camera"></i>
+                    <span>开启开关以配置相机拍摄参数（焦段、光圈、景深）</span>
+                </div>
+            </el-card>
+        </div>
+
+        <div class="output-panel">
+            <div class="output-sticky">
+                <el-card class="output-card" shadow="always">
+                    <div slot="header" class="output-header">
+                        <span class="title">输出结果</span>
+                        <span class="count">已选 {{ totalSelected }} 项</span>
+                    </div>
+
+                    <div class="output-tags" v-if="totalSelected > 0 || subjectName">
+                        <el-tag v-if="subjectName" key="subject-tag" size="small" effect="plain" style="border-color:#67c23a; color:#67c23a; font-weight:bold;">
+                            主体：{{ subjectName }}
+                        </el-tag>
+                        <template v-for="group in attrGroups">
+                            <template v-for="item in group.items">
+                                <!-- 只有当有选中值时才显示标签 -->
+                                <el-tag v-if="getDisplayValue(item)"
+                                        :key="item.key"
+                                        size="small" closable
+                                        effect="plain"
+                                        @close="clearSelection(item)">
+                                    {{ getDisplayValue(item) }}
+                                </el-tag>
+                            </template>
+                        </template>
+                    </div>
+
+                    <div class="output-text-area">
+                        <div v-if="outputText" class="output-text">{{ outputText }}</div>
+                        <div v-else class="output-placeholder">
+                            <i class="el-icon-edit-outline" style="font-size:28px;display:block;margin-bottom:8px"></i>
+                            请在左侧输入主体并选择属性参数<br>选择结果将在此处生成关键词
+                        </div>
+                    </div>
+
+                    <div class="output-actions">
+                        <el-button type="primary" icon="el-icon-document-copy"
+                                   :disabled="!outputText" @click="copyOutput">
+                            一键复制
+                        </el-button>
+                        <el-button icon="el-icon-refresh" @click="resetAll">
+                            重置所有
+                        </el-button>
+                    </div>
+                </el-card>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+var app = new Vue({
+    el: '#app',
+    data: {
+        subjectName: '',
+        enableCamera: false,
+        attrGroups: [
+            {
+                id: 'basic', title: '基础设置', icon: 'el-icon-s-tools',
+                items: [
+                    {
+                        key: 'category', label: '产品品类',
+                        options: ['服饰', '美妆护肤', '食品饮料', '3C数码', '家居家具', '母婴用品', '珠宝首饰', '箱包皮具', '鞋靴', '运动户外', '汽车用品', '宠物用品', '办公文具', '医疗保健', '玩具模型'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'imageUsage', label: '图片用途',
+                        options: ['主图', '白底图', '详情页', '场景图', '对比图', '细节特写图', '尺码图', '海报图', '直通车推广图', '短视频封面', 'Banner横幅'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'imageQuality', label: '图片质量',
+                        options: ['超清8K', '超清4K', '高清1080P', '标清720P'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'imageFormat', label: '图片格式',
+                        options: ['PNG', 'JPG/JPEG', 'WEBP', 'GIF', 'TIFF', 'PSD', 'SVG'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'aspectRatio', label: '图片比例',
+                        options: ['1:1 正方形', '3:4 竖版', '4:3 横版', '16:9 宽屏', '9:16 竖屏', '2:3 海报竖版', '21:9 超宽屏'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'display', title: '产品展示', icon: 'el-icon-goods',
+                items: [
+                    {
+                        key: 'productCount', label: '产品数量',
+                        options: ['单品', '双品', '多品组合', '系列套装', '全家福'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'modelDisplay', label: '模特展示',
+                        options: ['无模特(纯产品)', '手模展示', '半身模特', '全身模特', '多人模特'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'textLabel', label: '文字标注',
+                        options: ['无文字', '品牌Logo', '产品参数标注', '促销文案', '价格标签', '卖点标签', '水印'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'compositionGroup', title: '构图与视角', icon: 'el-icon-crop',
+                items: [
+                    {
+                        key: 'composition', label: '构图方式',
+                        options: ['居中构图', '三分法构图', '对称构图', '对角线构图', '框架构图', '黄金螺旋构图', '引导线构图', '留白构图', 'S形构图', '三角形构图', '填充式构图'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'shootingAngle', label: '拍摄角度',
+                        options: ['正面平拍', '侧面45°', '侧面90°', '俯拍30°', '俯拍45°', '鸟瞰', '仰拍15°', '低角度仰拍'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'shotSize', label: '景别',
+                        options: ['远景', '全景', '中景', '近景', '特写', '大特写', '微距'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'lighting', title: '光影设置', icon: 'el-icon-sunny',
+                items: [
+                    {
+                        key: 'lightSource', label: '光源类型',
+                        options: ['自然光', '闪光灯', 'LED常亮灯', '混合光源', '环境光'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'lightDirection', label: '光线方向',
+                        options: ['顺光(正面光)', '前侧光45°', '侧光90°', '侧逆光', '逆光', '顶光', '底光', '伦勃朗光', '蝴蝶光', '环形光'],
+                        selected: '', customInput: '',
+                        parentKey: 'lightSource'
+                    },
+                    {
+                        key: 'lightQuality', label: '光线质感',
+                        options: ['硬光', '柔光', '散射光'],
+                        selected: '', customInput: '',
+                        parentKey: 'lightSource'
+                    },
+                    {
+                        key: 'colorTemp', label: '色温',
+                        options: ['暖光(2700-3500K)', '中性光(4000-5500K)', '冷光(6000-8000K)', '混合色温'],
+                        selected: '', customInput: '',
+                        parentKey: 'lightSource'
+                    }
+                ]
+            },
+            {
+                id: 'camera', title: '相机参数', icon: 'el-icon-camera',
+                toggleKey: 'enableCamera',
+                items: [
+                    {
+                        key: 'focalLength', label: '焦段',
+                        options: ['超广角(10-16mm)', '广角(16-35mm)', '标准(35-70mm)', '中长焦(70-135mm)', '长焦(135-200mm)', '超长焦(200mm+)', '微距镜头'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'aperture', label: '光圈',
+                        options: ['f/1.2', 'f/1.4', 'f/1.8', 'f/2.8', 'f/4', 'f/5.6', 'f/8', 'f/11', 'f/16', 'f/22'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'depthOfField', label: '景深效果',
+                        options: ['浅景深', '中等景深', '深景深'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'scene', title: '场景与背景', icon: 'el-icon-picture-outline',
+                items: [
+                    {
+                        key: 'backgroundType', label: '背景类型',
+                        options: ['纯色背景', '渐变背景', '场景化背景', '透明背景(抠图)', '虚化背景', '纹理背景(大理石/木纹)'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'backgroundColor', label: '背景颜色',
+                        options: ['白色 #FFFFFF', '黑色', '灰色', '米色/奶油色', '浅蓝', '浅粉', '浅绿', '浅黄'],
+                        selected: '', customInput: '',
+                        parentKey: 'backgroundType', parentValue: '纯色背景'
+                    },
+                    {
+                        key: 'sceneEnvironment', label: '场景环境',
+                        options: ['室内影棚', '室内家居', '室内办公/商务', '户外自然', '户外城市街景', '咖啡厅/餐厅', '节日主题场景', '概念创意场景'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'material', title: '材质与质感', icon: 'el-icon-magic-stick',
+                items: [
+                    {
+                        key: 'productMaterial', label: '产品材质',
+                        options: ['金属(不锈钢/铝/铜)', '玻璃/水晶', '塑料/亚克力', '木质/竹质', '布料/纺织品', '皮革/仿皮', '陶瓷/瓷器', '纸质/纸板', '石材/大理石', '橡胶/硅胶', '食材(生鲜)', '液体'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'texture', label: '质感表现',
+                        options: ['光滑', '磨砂/哑光', '反光/镜面', '透明/半透明', '纹理感', '金属光泽', '丝绒质感', '珠光/闪光'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'style', title: '风格与调性', icon: 'el-icon-brush',
+                items: [
+                    {
+                        key: 'renderStyle', label: '渲染风格',
+                        options: ['真实摄影', '3D渲染', 'C4D风格', 'OC渲染', '2.5D插画', '扁平插画', '手绘水彩', '矢量风格', '像素风'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'colorStyle', label: '色彩风格',
+                        options: ['莫兰迪色', '高饱和度', '低饱和度', '黑白/灰度', '复古胶片色', '赛博朋克', '马卡龙色', '大地色系', '金属色系', '撞色/对比色'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'overallStyle', label: '整体风格',
+                        options: ['简约现代', '奢华高端', '日系清新', '中国风/国潮', '欧美时尚', '韩系INS', '小清新文艺', '暗黑酷炫', '自然有机', '复古怀旧', '未来科技', '田园乡村'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'sizeRef', title: '尺寸参照', icon: 'el-icon-rank',
+                items: [
+                    {
+                        key: 'sizeReference', label: '参照方式',
+                        options: ['手持展示', '模特穿戴/上身', '硬币参照', '尺子/卷尺', '常见物品对比', '人体轮廓比例', '无参照'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            },
+            {
+                id: 'postProcess', title: '后期处理', icon: 'el-icon-s-operation',
+                items: [
+                    {
+                        key: 'retouchLevel', label: '修图程度',
+                        options: ['原片直出', '基础调色', '轻度精修', '深度精修', '创意合成'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'filterEffect', label: '滤镜效果',
+                        options: ['无滤镜', '胶片质感', '复古色调', '清新自然', '电影感', 'HDR', '黑金风', '日系胶片'],
+                        selected: '', customInput: ''
+                    },
+                    {
+                        key: 'specialEffect', label: '特殊效果',
+                        options: ['无特效', '倒影效果', '水滴/水珠', '烟雾/雾气', '光斑/光晕', '悬浮效果', '爆炸拆解', '动态模糊'],
+                        selected: '', customInput: ''
+                    }
+                ]
+            }
+        ],
+        glossary: {
+            '三分法构图': { desc: '将画面用两横两竖分成九宫格，将拍摄主体放在四个交叉点或线条上，使画面更均衡、更有美感。', url: 'https://baike.baidu.com/item/三分法' },
+            '黄金螺旋构图': { desc: '基于黄金分割比例的螺旋线进行构图，引导观者视线自然流动到画面焦点。', url: 'https://baike.baidu.com/item/黄金分割构图法' },
+            '伦勃朗光': { desc: '经典布光法，光源从主体侧上方约45°照射，在面部暗侧颧骨处形成倒三角形光斑。', url: 'https://baike.baidu.com/item/伦勃朗式用光' },
+            '景深效果': { desc: '相机对焦点前后相对清晰的成像范围。浅景深背景虚化，深景深全画面清晰。', url: 'https://baike.baidu.com/item/景深' },
+            '莫兰迪色': { desc: '低饱和度、灰调柔和的色调，给人高级、素雅、宁静的视觉感受。', url: 'https://baike.baidu.com/item/莫兰迪色系' },
+            '赛博朋克': { desc: '融合高科技与低生活的未来主义美学，以霓虹灯光、荧光色和暗色调为特征。', url: 'https://baike.baidu.com/item/赛博朋克' },
+            'C4D风格': { desc: 'Cinema 4D软件特有的三维渲染视觉风格，色彩鲜明、质感细腻、立体感强。', url: 'https://baike.baidu.com/item/CINEMA%204D' },
+            'HDR': { desc: '高动态范围成像技术，获得更宽广的明暗细节层次，画面更通透。', url: 'https://baike.baidu.com/item/HDR' }
+            // 其他术语省略以保持代码简洁，实际使用时可补全
+        }
+    },
+    computed: {
+        outputText: function () {
+            var lines = [];
+            var self = this;
+            
+            // 1. 首先添加主体名称
+            if (self.subjectName && self.subjectName.trim() !== '') {
+                lines.push('拍摄主体：' + self.subjectName.trim());
+            }
+
+            // 2. 然后添加其他属性
+            this.attrGroups.forEach(function (group) {
+                if (group.toggleKey && !self.enableCamera) return;
+                group.items.forEach(function (item) {
+                    if (!self.shouldShow(item)) return;
+                    
+                    var displayVal = self.getDisplayValue(item);
+                    if (displayVal) {
+                        lines.push(item.label + '：' + displayVal + '，');
+                    }
+                });
+            });
+            return lines.join('\n');
+        },
+        totalSelected: function () {
+            var count = 0;
+            this.attrGroups.forEach(function (group) {
+                group.items.forEach(function (item) {
+                    if (this.getDisplayValue(item)) count++;
+                }.bind(this));
+            }.bind(this));
+            // 如果主体有输入，也算一项（可选，这里暂不计入数字，只计属性）
+            return count;
+        }
+    },
+    methods: {
+        focusNext: function() {
+            if(this.subjectName.trim()) {
+                this.$message.success('主体已记录：' + this.subjectName);
+            }
+        },
+        // 获取最终显示的值（处理自定义逻辑）
+        getDisplayValue: function(item) {
+            if (!item.selected) return '';
+            if (item.selected === '__CUSTOM__') {
+                return item.customInput.trim();
+            }
+            return item.selected;
+        },
+        // 确认自定义输入（可选：回车时自动切换状态，这里主要靠单选框切换）
+        confirmCustom: function(item) {
+            if (item.customInput.trim() && item.selected !== '__CUSTOM__') {
+                item.selected = '__CUSTOM__';
+            }
+        },
+        findItem: function (key) {
+            for (var i = 0; i < this.attrGroups.length; i++) {
+                var items = this.attrGroups[i].items;
+                for (var j = 0; j < items.length; j++) {
+                    if (items[j].key === key) return items[j];
+                }
+            }
+            return null;
+        },
+        shouldShow: function (item) {
+            if (!item.parentKey) return true;
+            var parent = this.findItem(item.parentKey);
+            if (!parent) return true;
+            if (item.parentValue) {
+                // 父级必须是特定值
+                var parentVal = parent.selected === '__CUSTOM__' ? parent.customInput : parent.selected;
+                return parentVal === item.parentValue;
+            }
+            // 父级只要有值即可
+            return !!this.getDisplayValue(parent);
+        },
+        clearSelection: function (item) {
+            item.selected = '';
+            // 不清空 customInput，方便用户再次选择自定义时不用重新输
+        },
+        copyOutput: function () {
+            var text = this.outputText;
+            if (!text) {
+                this.$message.warning('请先输入主体或选择属性参数');
+                return;
+            }
+            var self = this;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function () {
+                    self.$message.success('已复制到剪贴板');
+                }).catch(function () {
+                    self.fallbackCopy(text);
+                });
+            } else {
+                this.fallbackCopy(text);
+            }
+        },
+        fallbackCopy: function (text) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                this.$message.success('已复制到剪贴板');
+            } catch (e) {
+                this.$message.error('复制失败，请手动复制');
+            }
+            document.body.removeChild(ta);
+        },
+        resetAll: function () {
+            var self = this;
+            this.$confirm('确定要清除所有已选项吗？', '提示', {
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                type: 'warning'
+            }).then(function () {
+                self.subjectName = '';
+                self.attrGroups.forEach(function (group) {
+                    group.items.forEach(function (item) {
+                        item.selected = '';
+                        item.customInput = '';
+                    });
+                });
+                self.enableCamera = false;
+                self.$message.success('已重置所有选项');
+            }).catch(function () {});
+        }
+    }
+});
+</script>
+</body>
+</html>
